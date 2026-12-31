@@ -563,7 +563,7 @@ async function renderHistory(c){
             <p>${items.map(i => `${esc(i.product_name)} × ${i.quantity} — ${money(i.subtotal)}`).join("<br>")}</p>
             <strong>${money(o.total)}</strong>
             <p class="small">
-              ${o.payment_method === "mercadopago" ? "Mercado Pago" : "Efectivo"} ·
+              ${o.payment_method === "mercado_pago" ? "Mercado Pago" : "Efectivo"} ·
               ${o.payment_status === "paid" ? "Pagado" : "Pendiente"}
             </p>
           </div>
