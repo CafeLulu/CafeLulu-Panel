@@ -272,7 +272,7 @@ async function getItems(orderId){
 function renderNew(c){
   cart = [];
   let step = 1; // 1=tipo, 2=mesa, 3=productos
-  let orderType = "local";
+  let orderType = "dine_in";
   let selectedTable = null;
 
   const draw = () => {
@@ -285,7 +285,7 @@ function renderNew(c){
             <button class="home-card" id="btnTakeaway"><span class="ico">🥡</span><strong>Para llevar</strong><span>Sin mesa</span></button>
           </div>
         </div>`;
-      $("btnLocal").onclick = () => { orderType = "local"; step = 2; draw(); };
+      $("btnLocal").onclick = () => { orderType = "dine_in"; step = 2; draw(); };
       $("btnTakeaway").onclick = () => { orderType = "takeaway"; selectedTable = null; step = 3; draw(); };
     }
     else if(step === 2){
@@ -320,7 +320,7 @@ function renderNew(c){
             <button class="secondary" id="backStep" style="padding:8px 12px;font-size:13px">← Atrás</button>
           </div>
           <p class="small" style="margin-bottom:10px">
-            ${orderType === "local" ? "Mesa " + (tables.find(t => t.id === selectedTable)?.table_number || "?") : "Para llevar"}
+            ${orderType === "dine_in" ? "Mesa " + (tables.find(t => t.id === selectedTable)?.table_number || "?") : "Para llevar"}
           </p>
           <input id="prodSearch" placeholder="Buscar producto...">
           <div id="prodList" class="products"></div>
@@ -332,14 +332,14 @@ function renderNew(c){
           <label>Medio de pago</label>
           <select id="payment">
             <option value="cash">Efectivo</option>
-            <option value="mercadopago">Mercado Pago</option>
+            <option value="mercado_pago">Mercado Pago</option>
           </select>
           <button id="confirmOrder" style="width:100%;margin-top:8px">Confirmar pedido</button>
           <div id="orderMsg" class="msg"></div>
         </div>`;
 
       $("backStep").onclick = () => {
-        step = orderType === "local" ? 2 : 1;
+        step = orderType === "dine_in" ? 2 : 1;
         draw();
       };
 
@@ -426,7 +426,7 @@ function renderNew(c){
 
       $("confirmOrder").onclick = async () => {
         if(!cart.length){ $("orderMsg").textContent = "Agregá al menos un producto"; return; }
-        if(orderType === "local" && !selectedTable){ $("orderMsg").textContent = "Elegí una mesa"; return; }
+        if(orderType === "dine_in" && !selectedTable){ $("orderMsg").textContent = "Elegí una mesa"; return; }
 
         const total = cart.reduce((s,x) => s + x.price * x.qty, 0);
         const payment = $("payment").value;
@@ -436,7 +436,7 @@ function renderNew(c){
 
         try{
           const { data: order, error } = await db.from("orders").insert({
-            source: "barra",
+            source: "bar",
             order_type: orderType,
             table_id: selectedTable,
             status: "ready",
@@ -486,7 +486,7 @@ function renderPrep(c){
     <div class="panel">
       <h2>Pedidos por preparar</h2>
       <div id="pendingList">
-        ${pending.length ? "" : "<p class='small'>No hay pedidos pendientes</p>"}
+                ${pending.length ? "" : "<p class='small'>No hay pedidos pendientes</p>"}
       </div>
     </div>`;
 
@@ -502,7 +502,7 @@ function renderPrep(c){
       <label>Medio de pago</label>
       <select id="pay${o.id}">
         <option value="cash">Efectivo</option>
-        <option value="mercadopago">Mercado Pago</option>
+        <option value="mercado_pago">Mercado Pago</option>
       </select>
       <button data-ready="${o.id}" style="width:100%;margin-top:8px">Marcar como listo</button>
     `;
@@ -592,7 +592,7 @@ function renderCash(c){
   const month = paid.filter(o => new Date(o.created_at) >= startOfMonth);
 
   const cashToday = today.filter(o => o.payment_method === "cash");
-  const mpToday = today.filter(o => o.payment_method === "mercadopago");
+  const mpToday = today.filter(o => o.payment_method === "mercado_pago");
 
   c.innerHTML = `
     <div class="panel">
@@ -636,7 +636,7 @@ function renderCash(c){
           Pedido #${o.order_number || o.id}
           <strong style="float:right">${money(o.total)}</strong>
           <div class="small">
-            ${o.payment_method === "mercadopago" ? "Mercado Pago" : "Efectivo"} ·
+            ${o.payment_method === "mercado_pago" ? "Mercado Pago" : "Efectivo"} ·
             ${new Date(o.created_at).toLocaleTimeString("es-AR", {hour:"2-digit", minute:"2-digit"})}
           </div>
         </div>
@@ -655,7 +655,7 @@ function renderStats(c){
       <div class="panel">Pedidos hoy<div class="metric">${today.length}</div></div>
       <div class="panel">Ventas hoy<div class="metric">${money(total)}</div></div>
       <div class="panel">QR<div class="metric">${today.filter(o => o.source === "qr").length}</div></div>
-      <div class="panel">Barra<div class="metric">${today.filter(o => o.source !== "qr").length}</div></div>
+      <div class="panel">Barra<div class="metric">${today.filter(o => o.source === "bar").length}</div></div>
     </div>
     <div class="panel">
       <h2>Productos más pedidos hoy</h2>
@@ -741,12 +741,10 @@ function renderProducts(c){
         const p = products.find(x => x.id === Number(b.dataset.toggle));
         if(!p) return;
         if(p.is_available && p.stock_quantity > 0){
-          // Agotar
           const { error } = await db.from("products").update({ stock_quantity: 0, is_available: false }).eq("id", p.id);
           if(error) alert(error.message);
           else await loadAll();
         } else {
-          // Reponer
           const qty = prompt("Cantidad de stock:", "10");
           if(qty === null) return;
           const n = Math.max(0, Number(qty) || 0);
