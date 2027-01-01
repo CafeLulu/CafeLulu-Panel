@@ -236,8 +236,7 @@ function render(){
         <h2>¿Qué querés hacer hoy?</h2>
       </div>
       <div class="home-grid">
-        <button class="home-card" data-open="new"><span class="ico">▤</span><strong>Nuevo pedido</strong><span>Cargar pedidos manualmente</span></button>
-        <button class="home-card" data-open="prep"><span class="ico">♨</span><strong>Barra y cocina</strong><span>Pedidos pendientes de preparar</span></button>
+        <button class="home-card" data-open="new"><span class="ico">▤</span><strong>Nuevo pedido</strong><span>Cargar pedidos con la tablet</span></button>
         <button class="home-card" data-open="history"><span class="ico">◷</span><strong>Historial</strong><span>Ventas y pedidos anteriores</span></button>
         <button class="home-card" data-open="cash"><span class="ico">▣</span><strong>Caja</strong><span>Ingresos del día, semana y mes</span></button>
         <button class="home-card" data-open="stats"><span class="ico">▥</span><strong>Estadísticas</strong><span>Resumen de ventas</span></button>
@@ -250,7 +249,6 @@ function render(){
 
   const titles = {
     new: "Nuevo pedido",
-    prep: "Barra y cocina",
     history: "Historial",
     cash: "Caja",
     stats: "Estadísticas",
@@ -261,7 +259,6 @@ function render(){
 
   try{
     if(currentTab === "new") renderNew(c);
-    else if(currentTab === "prep") renderPrep(c);
     else if(currentTab === "history") renderHistory(c);
     else if(currentTab === "cash") renderCash(c);
     else if(currentTab === "stats") renderStats(c);
@@ -281,7 +278,7 @@ async function getItems(orderId){
 /* ========== NUEVO PEDIDO ========== */
 function renderNew(c){
   cart = [];
-  let step = 1; // 1=tipo, 2=mesa, 3=productos
+  let step = 1;
   let orderType = "dine_in";
   let selectedTable = null;
 
@@ -322,7 +319,6 @@ function renderNew(c){
       $("backType").onclick = () => { step = 1; draw(); };
     }
     else {
-      // Productos + carrito
       c.innerHTML = `
         <div class="panel">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
@@ -488,59 +484,6 @@ function renderNew(c){
   draw();
 }
 
-/* ========== BARRA Y COCINA (pedidos QR) ========== */
-function renderPrep(c){
-  const pending = orders.filter(o => o.source === "qr" && o.status !== "ready" && o.status !== "cancelled");
-
-  c.innerHTML = `
-    <div class="panel">
-      <h2>Pedidos por preparar</h2>
-      <div id="pendingList">
-                ${pending.length ? "" : "<p class='small'>No hay pedidos pendientes</p>"}
-      </div>
-    </div>`;
-
-  const list = $("pendingList");
-  pending.forEach(async o => {
-    const div = document.createElement("div");
-    div.className = "item";
-    div.innerHTML = `
-      <h3>Pedido #${o.order_number || o.id}</h3>
-      <p class="small">${o.table_id ? "Mesa " + (tables.find(t => t.id === o.table_id)?.table_number || "?") : "Para llevar"}</p>
-      <div id="items${o.id}">Cargando...</div>
-      <strong style="display:block;margin:8px 0">${money(o.total)}</strong>
-      <label>Medio de pago</label>
-      <select id="pay${o.id}">
-        <option value="cash">Efectivo</option>
-        <option value="mercado_pago">Mercado Pago</option>
-      </select>
-      <button data-ready="${o.id}" style="width:100%;margin-top:8px">Marcar como listo</button>
-    `;
-    list.appendChild(div);
-
-    try{
-      const items = await getItems(o.id);
-      const el = $("items" + o.id);
-      if(el) el.innerHTML = items.map(i => `${esc(i.product_name)} × ${i.quantity}`).join("<br>");
-    }catch(e){
-      const el = $("items" + o.id);
-      if(el) el.textContent = "Error al cargar ítems";
-    }
-
-    div.querySelector("[data-ready]").onclick = async function(){
-      this.disabled = true;
-      const payment = $("pay" + o.id).value;
-      const { error } = await db.from("orders").update({
-        status: "ready",
-        payment_method: payment,
-        payment_status: "paid"
-      }).eq("id", o.id);
-      if(error){ alert(error.message); this.disabled = false; }
-      else await loadAll();
-    };
-  });
-}
-
 /* ========== HISTORIAL ========== */
 async function renderHistory(c){
   c.innerHTML = `
@@ -567,7 +510,6 @@ async function renderHistory(c){
             <h3>Pedido #${o.order_number || o.id}</h3>
             <div class="small">${new Date(o.created_at).toLocaleString("es-AR")}</div>
             <p class="small">
-              ${o.source === "qr" ? "QR" : "Barra"} ·
               ${o.table_id ? "Mesa " + (tables.find(t => t.id === o.table_id)?.table_number || "?") : "Para llevar"}
             </p>
             <p>${items.map(i => `${esc(i.product_name)} × ${i.quantity} — ${money(i.subtotal)}`).join("<br>")}</p>
@@ -664,8 +606,6 @@ function renderStats(c){
     <div class="grid">
       <div class="panel">Pedidos hoy<div class="metric">${today.length}</div></div>
       <div class="panel">Ventas hoy<div class="metric">${money(total)}</div></div>
-      <div class="panel">QR<div class="metric">${today.filter(o => o.source === "qr").length}</div></div>
-      <div class="panel">Barra<div class="metric">${today.filter(o => o.source === "bar").length}</div></div>
     </div>
     <div class="panel">
       <h2>Productos más pedidos hoy</h2>
